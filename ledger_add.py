@@ -15,7 +15,7 @@ SOURCES = ('chat', 'telegram', 'voice', 'claude-code', 'runner', 'backfill', 'la
 
 def log_path():
     import ledger_cfg
-    return ledger_cfg.path('eve_root', '05_Schedules', 'INSTRUCTION-LOG.md')
+    return ledger_cfg.path('agent_root', '05_Schedules', 'INSTRUCTION-LOG.md')
 
 
 def has_log_row(i, logp):
@@ -48,7 +48,7 @@ def due_from_words(s, clock=None):
     if lo in DUE_WORDS:
         hm, plus = DUE_WORDS[lo]
         if lo == 'tonight' and now_.hour >= 21: raise ValueError('"tonight" said after 21:00 would be in the past; give a time (+45m or a date and time)')   # retest 26 Nov
-        if lo == 'in the morning' and now_.hour < 5: plus = 0   # said after midnight: this same morning (still echoed as assumed; ponytail: spec says next day, ask Eve)
+        if lo == 'in the morning' and now_.hour < 5: plus = 0   # said after midnight: this same morning (still echoed as assumed; ponytail: spec says next day, ask the agent)
         day = (now_ + dt.timedelta(days=plus)).date(); return '%s %s' % (day, hm), 'clock', True
     if lo == 'this weekend':
         if now_.weekday() >= 5: raise ValueError('"this weekend" said on a weekend is ambiguous; give the day and time')   # retest 26 Nov: it used to jump to next Saturday
@@ -58,14 +58,14 @@ def due_from_words(s, clock=None):
 
 def deny_words():
     try:
-        import ledger_cfg; p = ledger_cfg.path('eve_root', '05_Schedules', 'ledger', 'DENY-WORDS.txt')
+        import ledger_cfg; p = ledger_cfg.path('agent_root', '05_Schedules', 'ledger', 'DENY-WORDS.txt')
         return [w.strip().lower() for w in open(p, encoding='utf-8') if w.strip() and not w.startswith('#')]
     except Exception: return None      # no list = no short quote is stored at all (pointer only)
 
 
 def parser():
     p = argparse.ArgumentParser(prog='ledger_add'); sub = p.add_subparsers(dest='cmd', required=True)
-    def common(sp): sp.add_argument('--id', required=True); sp.add_argument('--by', default='eve'); sp.add_argument('--t', default=None)
+    def common(sp): sp.add_argument('--id', required=True); sp.add_argument('--by', default='agent'); sp.add_argument('--t', default=None)
     o = sub.add_parser('open'); common(o)
     o.add_argument('--kind', default='request'); o.add_argument('--type', required=True, choices=TYPES); o.add_argument('--project', required=True); o.add_argument('--owner', required=True)
     o.add_argument('--next', required=True); o.add_argument('--next-check', required=True); o.add_argument('--source', required=True, choices=SOURCES); o.add_argument('--words', required=True)
@@ -81,7 +81,7 @@ def parser():
     c = sub.add_parser('correct'); common(c); c.add_argument('--field', required=True); c.add_argument('--old', default=''); c.add_argument('--new', required=True); c.add_argument('--reason', required=True)
     r = sub.add_parser('drop'); common(r); r.add_argument('--reason', default=None); r.add_argument('--his-words', default=None)
     pr = sub.add_parser('promise'); pr.add_argument('--who', required=True); pr.add_argument('--type', required=True, choices=('do', 'look', 'away', 'deliver')); pr.add_argument('--quote', default=''); pr.add_argument('--words', required=True)
-    pr.add_argument('--due', default=None); pr.add_argument('--back-by', default=None); pr.add_argument('--parent', default=None); pr.add_argument('--by', default='eve'); pr.add_argument('--t', default=None); pr.add_argument('--private', default='no')
+    pr.add_argument('--due', default=None); pr.add_argument('--back-by', default=None); pr.add_argument('--parent', default=None); pr.add_argument('--by', default='agent'); pr.add_argument('--t', default=None); pr.add_argument('--private', default='no')
     cn = sub.add_parser('concern'); common(cn)
     cd = sub.add_parser('concern-dropped'); common(cd)
     ro = sub.add_parser('reopen'); common(ro); ro.add_argument('--reason', required=True)
@@ -149,7 +149,7 @@ def run(argv, d=None, logp=None, clock=None):
             ev = {'t': t, 'ev': 'reopen', 'id': a.id, 'by': by, 'reason': a.reason}
         elif a.cmd == 'drop':
             if not a.reason: return 2, 'REFUSED: drop needs --reason'
-            from_him = it.get('source') in ('chat', 'telegram', 'voice') and it.get('kind') != 'commitment' and it.get('opened_by') != 'eve-own'
+            from_him = it.get('source') in ('chat', 'telegram', 'voice') and it.get('kind') != 'commitment' and it.get('opened_by') != 'agent-own'
             if from_him and not a.his_words and not by.startswith('reviewer:'): return 2, 'REFUSED: dropping a request that came from him needs his word (--his-words pointer) or a reviewer'
             ev = {'t': t, 'ev': 'drop', 'id': a.id, 'by': by, 'reason': a.reason, 'his_words': a.his_words or ''}
         else: return 2, 'REFUSED: unknown command'
@@ -171,7 +171,7 @@ def run(argv, d=None, logp=None, clock=None):
 
 def promise(argv, d, clock=None):
     """C-item (commitment). Never private; the quote is a pointer, and the short phrase is stored only if DENY-WORDS.txt exists, the phrase is <= 120 characters and holds no listed word.
-    Away items store no reason; back_by is never invented. Eve's own promises need a due taken from the clock plus a stated duration (+45m), never typed text for a clock time."""
+    Away items store no reason; back_by is never invented. Agent's own promises need a due taken from the clock plus a stated duration (+45m), never typed text for a clock time."""
     try: a = parser().parse_args(argv)
     except SystemExit: return 2, 'REFUSED: bad arguments'
     if a.t: return 2, 'REFUSED: a hand-typed t is not accepted; the script stamps the time'
@@ -184,7 +184,7 @@ def promise(argv, d, clock=None):
         due = None
         if assumed: return 2, 'REFUSED: away never takes an assumed time; give back_by exactly or leave it out'
     if a.type in ('do', 'look', 'deliver') and not (due or mode == 'arrival'): return 2, "REFUSED: a promise needs a due (a stated time, +duration, or 'when I'm back')"
-    if a.who == 'eve' and a.type == 'deliver' and (assumed or mode == 'arrival'): return 2, "REFUSED: Eve's own delivery due must come from the clock plus a duration (+45m), not a word"
+    if a.who == 'agent' and a.type == 'deliver' and (assumed or mode == 'arrival'): return 2, "REFUSED: Agent's own delivery due must come from the clock plus a duration (+45m), not a word"
     ev = {'ev': 'open', 'kind': 'commitment', 'who': a.who, 'promise_type': a.type, 'words': a.words, 'due_mode': mode, 'by': a.by, 'private': 'no', 'state': 'open', 'type': 'task', 'owner': a.who,
           'source': 'chat', 'project': 'Commitments', 'label': ('%s %s' % (a.type, a.words))[:60], 'next_action': 'Follow up at the due time', 'next_check': due or back or ''}
     if due: ev['due'] = due

@@ -30,7 +30,7 @@ def sha(p):
 def run(d=None, logp=None, lo=1, hi=99999, clock=None, dry=False):   # fix 13 (K): the whole log by default (every I-number in the file), not 114 to 144
     d = d or L.default_dir(); now_ = clock or dt.datetime.now(L.IST)
     if logp is None:
-        import ledger_cfg; logp = ledger_cfg.path('eve_root', '05_Schedules', 'INSTRUCTION-LOG.md')
+        import ledger_cfg; logp = ledger_cfg.path('agent_root', '05_Schedules', 'INSTRUCTION-LOG.md')
     h0 = sha(logp) if os.path.exists(logp) else ''; log, probs = C.read_log_ex(logp); items, _ = L.replay(d); written = []; unclear = []
     if any(k == 'INPUT NOT READ' for k, _, _ in probs): return 2, 'STOP: the instruction log was not read (%s); nothing written' % probs[0][2], []
     dup = sorted({i for k, i, _ in probs if k == 'DUPLICATE ROW'})
@@ -46,7 +46,7 @@ def run(d=None, logp=None, lo=1, hi=99999, clock=None, dry=False):   # fix 13 (K
         if drift or not st: unclear.append((i, drift)); st, typ = 'open', None
         dept = r['dept'].split('/')[0].strip()
         ev = {'t': now_.strftime(L.FMT), 'ev': 'open', 'id': i, 'by': 'scribe', 'kind': 'request', 'source': 'backfill', 'time_in': ti, 'time_source': 'log_row', 'said_at': ti, 'said_at_source': 'log_row',
-              'words': 'INSTRUCTION-LOG.md#%s' % i, 'type': typ or 'task', 'project': 'Unsorted (back-fill)', 'department': dept, 'owner': (dept.lower() or 'eve'), 'state': st, 'private': 'no',
+              'words': 'INSTRUCTION-LOG.md#%s' % i, 'type': typ or 'task', 'project': 'Unsorted (back-fill)', 'department': dept, 'owner': (dept.lower() or 'agent'), 'state': st, 'private': 'no',
               'label': r['instruction'][:60], 'next_action': 'Check the status as logged against the evidence', 'next_check': (now_ + dt.timedelta(days=1)).strftime(L.FMT),
               'status_as_logged': 'status as logged, to be verified: ' + r['status'][:120]}
         if st == 'held': ev['hold_lift'] = 'as logged; to be named'; ev['hold_by'] = 'log'
