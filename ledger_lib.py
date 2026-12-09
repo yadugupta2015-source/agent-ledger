@@ -20,7 +20,7 @@ SETS = {
 
 def default_dir():
     import ledger_cfg
-    return ledger_cfg.path('eve_root', '05_Schedules', 'ledger')
+    return ledger_cfg.path('agent_root', '05_Schedules', 'ledger')
 
 
 def clean(s):

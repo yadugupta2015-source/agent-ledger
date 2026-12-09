@@ -21,7 +21,7 @@ The request log must contain a row for `I-1` first, at `<root>/05_Schedules/INST
 `python -I -X utf8 test_ledger.py` (made-up data in temp folders; 137 checks).
 
 ## Honest limits
-- Extracted from a personal agent setup, so the vocabulary and file layout (`05_Schedules`, `07_Logs`, "waiting on owner", the I-number request log) are baked in. Expect to adapt names.
+- The vocabulary and file layout (`05_Schedules`, `07_Logs`, "waiting on owner", the I-number request log) come from this tool's original use case and are baked in. Expect to adapt names.
 - Stale-item detection over project folders and post follow-ups are NOT included (too tied to the original workspace); `ledger_due.py` covers overdue and late items only.
 - Views are plain text files; there is no UI or CLI wrapper beyond the scripts.
 - The `DENY-WORDS` list in `ledger_views.py` hides sensitive labels from the generated views; review it for your own needs.
