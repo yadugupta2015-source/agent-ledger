@@ -52,7 +52,7 @@ def read_log(path):
 def check(d=None, logp=None, clock=None):
     d = d or L.default_dir(); now_ = clock or dt.datetime.now(L.IST)
     if logp is None:
-        import ledger_cfg; logp = ledger_cfg.path('eve_root', '05_Schedules', 'INSTRUCTION-LOG.md')
+        import ledger_cfg; logp = ledger_cfg.path('agent_root', '05_Schedules', 'INSTRUCTION-LOG.md')
     log, problems = read_log_ex(logp); items, info = L.replay(d); evs, bad = L.read_events(d); F = list(problems)
     opened = {i for i in items if i.startswith('I-')}
     for i in sorted(log, key=lambda x: int(x[2:])):
@@ -86,7 +86,7 @@ def check(d=None, logp=None, clock=None):
 
 def run(d=None, logp=None, clock=None, out_dir=None, dry=False):
     now_ = clock or dt.datetime.now(L.IST); day = now_.strftime('%Y-%m-%d')
-    import ledger_cfg; od = out_dir or ledger_cfg.path('eve_root', '07_Logs'); marker = os.path.join(od, 'ledger_check_%s.done' % day)
+    import ledger_cfg; od = out_dir or ledger_cfg.path('agent_root', '07_Logs'); marker = os.path.join(od, 'ledger_check_%s.done' % day)
     if os.path.exists(marker) and not dry: return 0, 'ledger_check: already ran today (marker exists)', None
     F = check(d, logp, now_); failed = any(f[0] == 'INPUT NOT READ' for f in F); partial = (not failed) and any(f[0] == 'UNREADABLE ROW' for f in F)   # retest-2 N3: some rows unread = INCOMPLETE: exit 1, no marker
     lines = ['# Ledger drift %s (read %s). Read only; nothing is fixed by this script.' % (day, now_.strftime('%H:%M')), '', ('**FAILED: THE INPUT WAS NOT READ. This report says nothing about drift.**' if failed else '**INCOMPLETE: %d row(s) of the log could not be read; the findings below cover only the rows that were read.**' % sum(1 for f in F if f[0] == 'UNREADABLE ROW') if partial else '**%d finding(s)**' % len(F)), '']

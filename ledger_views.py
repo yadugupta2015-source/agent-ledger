@@ -70,7 +70,7 @@ def counts(items):
 
 
 def headline(items):
-    c = counts(items); return 'Eve status: %d in process (%d of them need you), %d blocked, %d done' % (c['in_process'], c['needs_you'], c['blocked'], c['done'])
+    c = counts(items); return 'Agent status: %d in process (%d of them need you), %d blocked, %d done' % (c['in_process'], c['needs_you'], c['blocked'], c['done'])
 
 
 def by_project(items, only=None):
@@ -141,22 +141,22 @@ def build(d=None, clock=None, write=True):
         return views
     items, info = L.replay(d); dw = deny(d); foot = ('\n(%d bad line in the events file, kept and reported)' % len(info['bad'])) if info['bad'] else ''
     due = D.due(d, now_)
-    # status.txt: headline, Running (max 5), Blocked, Waiting count, Eve owes, Next checks (3)
+    # status.txt: headline, Running (max 5), Blocked, Waiting count, Agent owes, Next checks (3)
     running = [i for i in sorted(items.values(), key=lambda x: x['id']) if i.get('state') in ('in process', 'open') and i.get('kind') != 'ask']
     st = ['<b>%s</b>' % html.escape(headline(items)), '', '<b>Running</b>']
     st += ['- ⏳ %s (%s)' % (html.escape(line_text(i, dw)), i['id']) for i in running[:5]] + (['- +%d more: see dashboard' % (len(running) - 5)] if len(running) > 5 else [])
     blk = [i for i in items.values() if i.get('state') == 'blocked']
     if blk: st += ['', '<b>Blocked</b>'] + ['- ⏳ %s (%s)' % (html.escape(line_text(i, dw)), i['id']) for i in blk]
     nd = counts(items)['needs_you']; st += ['', '<b>Waiting on Owner</b>', '- ⏳ %d items: send /todo' % nd]
-    if due['eve_late']: st += ['', '<b>Eve owes</b>'] + ['- ⏳ late %d min: %s (%s)' % (x['late_by_min'], html.escape(x['label'][:60]), x['id']) for x in due['eve_late']]
+    if due['agent_late']: st += ['', '<b>Agent owes</b>'] + ['- ⏳ late %d min: %s (%s)' % (x['late_by_min'], html.escape(x['label'][:60]), x['id']) for x in due['agent_late']]
     nc = sorted(((i.get('next_check', ''), i['id']) for i in items.values() if not closed(i) and i.get('next_check')))[:3]
     st += ['', '<b>Next checks</b>'] + (['- %s %s' % (t, i) for t, i in nc] if nc else ['- none set'])
     status = cut(st, 1200) + foot
     todo = cut(view_when_back(items, dw, True), MAXTG) + foot
-    # morning: headline, Eve owes, his promises due today, quickest three, pointer
+    # morning: headline, Agent owes, his promises due today, quickest three, pointer
     closed_n = sum(1 for i in items.values() if tag(i) == '✅'); c = counts(items)
-    mo = ['<b>Morning, Owner: %d closed, %d in process (%d of them need you)</b>' % (closed_n, c['in_process'], c['needs_you']), '', '<b>Eve owes you</b>']
-    mo += (['- ⏳ late %d min: %s (%s)' % (x['late_by_min'], html.escape(x['label'][:60]), x['id']) for x in due['eve_late']] or ['- ⏳ none late'])
+    mo = ['<b>Morning, Owner: %d closed, %d in process (%d of them need you)</b>' % (closed_n, c['in_process'], c['needs_you']), '', '<b>Agent owes you</b>']
+    mo += (['- ⏳ late %d min: %s (%s)' % (x['late_by_min'], html.escape(x['label'][:60]), x['id']) for x in due['agent_late']] or ['- ⏳ none late'])
     today = [i for i in items.values() if i.get('kind') == 'commitment' and i.get('who') == 'owner' and not closed(i) and (i.get('due') or '')[:10] == stamp[:10]]
     if today: mo += ['', '<b>Your promises due today</b>'] + ['- ⏳ %s (%s)' % (html.escape(line_text(i, dw)), i['id']) for i in today]
     q = need_sorted(items)[:3]
@@ -191,7 +191,7 @@ def _write_all(d, vd, views, items, stamp):
 
 
 def arrival(d=None, clock=None, since=None):
-    """one line: greeting, done since he left, blocked, needs you, quickest effort; a late item of Eve's comes first; at early arrival the odd-hours line replaces it"""
+    """one line: greeting, done since he left, blocked, needs you, quickest effort; a late item of the agent's comes first; at early arrival the odd-hours line replaces it"""
     d = d or L.default_dir(); now_ = clock or dt.datetime.now(L.IST); due = D.due(d, now_, arrival=True)
     if due['arrival_mode'] == 'early': return 'Up at %d, Owner? Holding everything non-urgent for the morning.' % now_.hour
     if due['arrival_mode'] == 'early_no_line': return ''
@@ -200,7 +200,7 @@ def arrival(d=None, clock=None, since=None):
     since_t = since or (now_ - dt.timedelta(hours=24)).strftime(L.FMT)
     done_n = sum(1 for i in items.values() if tag(i) == '✅' and (i.get('closed_time') or '') >= since_t)
     need = need_sorted(items); quick = need[0].get('effort_for_him', '') if need else ''
-    late = ('Late: %s, %d min over. ' % (due['eve_late'][0]['label'][:60], due['eve_late'][0]['late_by_min'])) if due['eve_late'] else ''
+    late = ('Late: %s, %d min over. ' % (due['agent_late'][0]['label'][:60], due['agent_late'][0]['late_by_min'])) if due['agent_late'] else ''
     return '%s, Owner. %s%d done since %s, %s blocked, %d need you%s.' % (g, late, done_n, since_t[11:], c['blocked'] or 'none', c['needs_you'], ('; quickest is %s' % quick) if quick else '')
 
 
